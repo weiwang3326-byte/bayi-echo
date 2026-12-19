@@ -70,24 +70,62 @@ const pixels = (() => {
 const scenery = (() => {
   const canvas=document.querySelector('#art'), ctx=canvas.getContext('2d');
   const cache=new Map();
-  let scene='radio', pending;
+  let scene='radio', pending,guide;
+  function variant(name){
+    if(innerWidth/innerHeight<=.92){
+      if(name==='radio')return 'mobile';
+      if(name==='room')return 'room-tall';
+    }
+    return name;
+  }
+  // Keep the same decoded image for the stage and the postcard. A detached
+  // picture lets the browser choose a supported format before downloading.
+  function photo(src,priority='high'){
+    if(cache.has(src)){
+      const entry=cache.get(src);
+      cache.delete(src);cache.set(src,entry);
+      if(priority==='high')entry.image.fetchPriority='high';
+      return entry;
+    }
+    const image=new Image();
+    const entry={image,ready:false};
+    cache.set(src,entry);
+    if(cache.size>4)cache.delete(cache.keys().next().value);
+    image.fetchPriority=priority;
+    image.decoding='async';
+    const picture=document.createElement('picture');
+    const avif=document.createElement('source');
+    avif.type='image/avif';
+    avif.srcset='assets/web/'+src+'.avif';
+    picture.append(avif,image);
+    entry.loaded=new Promise(resolve=>{
+      image.onload=async()=>{
+        try{await image.decode()}catch{/* Some browsers already decoded on load. */}
+        entry.ready=true;
+        resolve(image);
+        if(cache.get(src)===entry&&src===variant(scene))render();
+      };
+      image.onerror=()=>{
+        if(image.currentSrc.endsWith('.avif')){
+          avif.remove();
+        }else if(!image.src.endsWith('.png')){
+          picture.replaceChildren();
+          image.src='assets/'+src+'.png';
+        }else{
+          if(cache.get(src)===entry)cache.delete(src);
+          resolve(null);
+        }
+      };
+      image.src='assets/web/'+src+'.webp';
+    });
+    return entry;
+  }
   function render(next) {
     if(next)scene=next;
     const ww=innerWidth, hh=innerHeight, aspect=ww/hh;
-    let src=scene;
-    if(aspect<=0.92){
-      if(scene==='radio')src='mobile';
-      if(scene==='room')src='room-tall';
-    }
-    if(!cache.has(src)){
-      const image=new Image();
-      image.onload=()=>{if(cache.get(src)===image)render()};
-      image.src='assets/'+src+'.png';
-      cache.set(src,image);
-      if(cache.size>4)cache.delete(cache.keys().next().value);
-    }
-    const image=cache.get(src);
-    if(!image.naturalWidth)return;
+    const src=variant(scene);
+    const {image,ready}=photo(src);
+    if(!ready)return;
     const iw=image.naturalWidth,ih=image.naturalHeight;
     const limits={mobile:[0.46,0.62],radio:[1.43,1.91],room:[1.18,2.05],'room-tall':[0.474,0.6],dawn:[0.54,2.18]};
     const [lo,hi]=limits[src]||[0.72,2.06];
@@ -139,6 +177,23 @@ const scenery = (() => {
     ctx.drawImage(image,sx,sy+strip,sw,sh-strip,0,dy+top,w,full-top);
     canvas.classList.add('painted');
   }
+  render.guide=()=>{
+    if(!guide){
+      guide=new Image();
+      guide.fetchPriority='low';
+      guide.onerror=()=>{
+        const fallback=new URL('assets/guide.png',document.baseURI);
+        document.documentElement.style.setProperty('--guide','url("'+fallback.href+'")');
+      };
+      guide.src='assets/web/guide.webp';
+    }
+  };
+  render.prepare=name=>{
+    if(!name||navigator.connection?.saveData||document.hidden)return;
+    photo(variant(name),'low');
+    render.guide();
+  };
+  render.forCard=name=>photo(name).loaded;
   addEventListener('resize',()=>{cancelAnimationFrame(pending);pending=requestAnimationFrame(()=>render())});
   return render;
 })();

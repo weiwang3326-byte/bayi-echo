@@ -21,6 +21,7 @@ const letter=(()=>{
       $('#caption').textContent=item(i)+'　'+c.sound;
       $('.reel-meter').children[i].classList.add('on');
       i++;
+      scenery.prepare(chapters[i]?.scene);
     }
     frame();timer=setInterval(frame,1850);
   }
@@ -44,7 +45,7 @@ const letter=(()=>{
     function swap(){
       state.card=+select.value;
       $('#question').textContent=chapters[state.card].prompt;
-      if(state.card===3)$('#question').innerHTML='<img class="mail-photo" src="assets/levee.png" alt="战士穿着救生衣背沙袋">'+chapters[3].prompt;
+      if(state.card===3)$('#question').innerHTML='<picture><source type="image/avif" srcset="assets/web/levee.avif"><img class="mail-photo" src="assets/web/levee.webp" alt="战士穿着救生衣背沙袋"></picture>'+chapters[3].prompt;
       scenery(chapters[state.card].scene);save();
     }
     area.oninput=count;select.onchange=swap;
@@ -53,22 +54,21 @@ const letter=(()=>{
   // Browsers block canvas export for file: images. A local-only copy of the
   // same PNG bytes can be loaded as a data URI, without sending the letter.
   async function loadPicture(name){
+    if(location.protocol!=='file:')return scenery.forCard(name);
     if(art.has(name))return art.get(name);
     const image=new Image();
-    if(location.protocol==='file:'){
-      window.postcardImages??={};
-      if(!window.postcardImages[name]){
-        await new Promise((resolve,reject)=>{
-          const tag=document.createElement('script');
-          tag.src='../local-cards/'+name+'.js';
-          tag.onload=()=>{tag.remove();resolve()};
-          tag.onerror=()=>{tag.remove();reject(new Error('Missing local artwork'))};
-          document.head.append(tag);
-        });
-      }
-      image.src=window.postcardImages[name];
-      delete window.postcardImages[name];
-    }else image.src='assets/'+name+'.png';
+    window.postcardImages??={};
+    if(!window.postcardImages[name]){
+      await new Promise((resolve,reject)=>{
+        const tag=document.createElement('script');
+        tag.src='../local-cards/'+name+'.js';
+        tag.onload=()=>{tag.remove();resolve()};
+        tag.onerror=()=>{tag.remove();reject(new Error('Missing local artwork'))};
+        document.head.append(tag);
+      });
+    }
+    image.src=window.postcardImages[name];
+    delete window.postcardImages[name];
     await image.decode();
     art.clear();art.set(name,image);return image;
   }

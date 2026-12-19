@@ -57,6 +57,7 @@ function remember(){
   state.paused[state.page]=progress;
 }
 function portrait(n){
+  scenery.guide();
   const moods=['微笑着抱紧笔记本','托着下巴思考','有了新发现','低头记笔记','垂眼沉思','捧着信微笑'];
   return `<div class="portrait" role="img" aria-label="手记作者${moods[n]}" style="--face-x:${(n%3)*50}%;--face-y:${n>2?100:0}%"></div>`;
 }
@@ -164,6 +165,7 @@ function tune(){
     knob.onlostpointercapture=()=>knob.onpointermove=null;
   };
   setFreq(state.freq,false);
+  scenery.prepare(c.scene);
 }
 function setFreq(freq,play=true){
   const year=chapters[state.page].year,start=rangeStart(state.page);
@@ -258,6 +260,9 @@ function story(){
         ${primary('advance',nextCaption(c,recap),'next')}
       </div>
     </article>`,recap&&state.page===2?'campus':piece?.scene||c.scene);
+  if(recap)scenery.prepare(chapters[state.page+1]?.scene);
+  else if(state.page===2)scenery.prepare('campus');
+  else if(state.page===7)scenery.prepare('lab');
   if(state.page===5&&recap){audio.stop();audio.cue('cart')}
 }
 function inspect(i){

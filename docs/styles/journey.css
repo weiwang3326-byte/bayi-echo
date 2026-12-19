@@ -1,5 +1,5 @@
 /* The same student narrates the exhibition from her notebook. */
-.portrait{width:var(--size);aspect-ratio:1;flex:none;pointer-events:none;background:url(../assets/guide.png) var(--face-x) var(--face-y)/300% 200% no-repeat;filter:drop-shadow(2px 3px 0 #2e101aa6)}
+.portrait{width:var(--size);aspect-ratio:1;flex:none;pointer-events:none;background:var(--guide,url(../assets/web/guide.webp)) var(--face-x) var(--face-y)/300% 200% no-repeat;filter:drop-shadow(2px 3px 0 #2e101aa6)}
 .narration{--size:clamp(130px,17vw,226px);padding-left:var(--size);padding-right:32px}
 .narration .portrait{position:absolute;left:-1.5%;bottom:1px}
 .narration .tag{left:var(--size)}
