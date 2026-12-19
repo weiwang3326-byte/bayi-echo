@@ -71,6 +71,13 @@ const scenery = (() => {
   const canvas=document.querySelector('#art'), ctx=canvas.getContext('2d');
   const cache=new Map();
   let scene='radio', pending,guide;
+  const rows=['dawn','room','field','campus','cart','classroom','levee','sea','parade','lab','room-tall'];
+  const strip=new Image();
+  strip.fetchPriority='low';
+  strip.onload=()=>{if(!cache.get(variant(scene))?.ready)render()};
+  function prepareStrip(){
+    if(!strip.src&&!navigator.connection?.saveData)strip.src='assets/web/scenes.webp';
+  }
   function variant(name){
     if(innerWidth/innerHeight<=.92){
       if(name==='radio')return 'mobile';
@@ -124,9 +131,20 @@ const scenery = (() => {
     if(next)scene=next;
     const ww=innerWidth, hh=innerHeight, aspect=ww/hh;
     const src=variant(scene);
-    const {image,ready}=photo(src);
-    if(!ready)return;
-    const iw=image.naturalWidth,ih=image.naturalHeight;
+    const entry=photo(src);
+    const preview=!entry.ready;
+    if(entry.ready||scene!=='radio')prepareStrip();
+    const row=rows.indexOf(src);
+    if(preview&&(row<0||!strip.complete||!strip.naturalWidth)){
+      if(canvas.dataset.art!==src){
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        canvas.classList.remove('painted');
+      }
+      return;
+    }
+    const image=preview?strip:entry.image;
+    const offset=preview?row*90:0;
+    const iw=image.naturalWidth,ih=preview&&src!=='room-tall'?90:image.naturalHeight-offset;
     const limits={mobile:[0.46,0.62],radio:[1.43,1.91],room:[1.18,2.05],'room-tall':[0.474,0.6],dawn:[0.54,2.18]};
     const [lo,hi]=limits[src]||[0.72,2.06];
     // In portrait views the lower fifth is under the notebook. Crop the
@@ -138,8 +156,8 @@ const scenery = (() => {
     const sw=Math.min(iw,ih*crop),sh=Math.min(ih,iw/crop);
     const focus={room:.88,radio:.85,mobile:.65,dawn:.65,sea:.381,cart:.416,lab:.38,levee:.54,field:.49};
     const sx=(iw-sw)*(focus[src]??.5);
-    const sy=(ih-sh)*(src==='room-tall'?0.70:0.57);
-    const density=Math.min(devicePixelRatio||1,Math.max(sw/ww,sh/hh));
+    const sy=offset+(ih-sh)*(src==='room-tall'?0.70:0.57);
+    const density=preview?1:Math.min(devicePixelRatio||1,Math.max(sw/ww,sh/hh));
     const w=Math.round(ww*density),h=Math.round(hh*density);
     canvas.width=w;canvas.height=h;
     if(scene==='radio'){
@@ -172,9 +190,11 @@ const scenery = (() => {
       fade.addColorStop(0,'#26142626');fade.addColorStop(1,'#261426');
       ctx.fillStyle=fade;ctx.fillRect(0,boundary,w,h-boundary);
     }
-    const top=dy?Math.round(h*.092):0,full=Math.ceil(h*visible),strip=sh*top/full;
-    if(dy)ctx.drawImage(image,sx,sy,sw,strip,0,0,w,dy+top);
-    ctx.drawImage(image,sx,sy+strip,sw,sh-strip,0,dy+top,w,full-top);
+    const top=dy?Math.round(h*.092):0,full=Math.ceil(h*visible),skyHeight=sh*top/full;
+    if(dy)ctx.drawImage(image,sx,sy,sw,skyHeight,0,0,w,dy+top);
+    ctx.drawImage(image,sx,sy+skyHeight,sw,sh-skyHeight,0,dy+top,w,full-top);
+    canvas.dataset.art=src;
+    canvas.dataset.quality=preview?'preview':'full';
     canvas.classList.add('painted');
   }
   render.guide=()=>{
@@ -190,6 +210,7 @@ const scenery = (() => {
   };
   render.prepare=name=>{
     if(!name||navigator.connection?.saveData||document.hidden)return;
+    prepareStrip();
     photo(variant(name),'low');
     render.guide();
   };
